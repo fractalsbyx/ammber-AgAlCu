@@ -8,18 +8,18 @@ subsection Rectangular mesh
   set z size = 2e-6
 end
 
-set global refinement = 9
-set max refinement    = 9
+set global refinement = 8
+set max refinement    = 8
 set min refinement    = 4
 set mesh adaptivity   = true
-set remeshing period  = 500
+set remeshing period  = 5000
 
 set time step = 1.0
 set num_steps = 10000000
 
 subsection output
   set condition = EQUAL_SPACING
-  set number    = 500
+  set number    = 100
   set list = 1
 end
 

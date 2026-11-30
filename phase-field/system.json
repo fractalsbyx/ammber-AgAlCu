@@ -8,7 +8,7 @@
   "components": ["Ag", "Cu"],
   "convert_fractional_to_volumetric_energy": true,
   "Vm": 9.7e-06,
-  "l_int": 2e-08,
+  "l_int": 4e-08,
   "phase_order": ["LIQUID", "FCC_A1_0", "HCP_A3", "THETA"],
   "phases": {
     "LIQUID": {

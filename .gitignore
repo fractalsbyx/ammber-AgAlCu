@@ -28,6 +28,8 @@ compile_commands.json
 *.vtu
 *.pvtu
 *.vtk
+*.err
+*.out
 frames
 
 # Executables
