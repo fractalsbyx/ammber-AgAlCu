@@ -113,6 +113,55 @@ fits it well over a wide radius, hence the smaller default radius. HCP_A3 and
 THETA are stiff (up to 7e6 J/mol); `--max-curvature` trades fit accuracy away
 from c_ref for a less stiff phase-field problem.
 
+## Temperature-dependent fit
+
+`fit_temperature_dependent.py` fits the same four phases with every parameter
+linear in temperature (`A + A1 T`, `B + B1 T`, `C + C1 T`, `c_ref + c_ref_1 T`),
+the form read by AMMBER-PRISMS-PF's `TemperatureDependentQuadraticSystem`, for
+example for directional solidification. It needs ammber's
+`TemperatureDependentQuadraticSystem` (AMMBER_python branch
+`temperature-dependent-systems` until that is released).
+
+```bash
+python fit_temperature_dependent.py --T 761.4 766.4 771.4
+```
+
+At each temperature it does `fit_grid.py`'s mask fit (n = 400, radius 0.005):
+the three solids near their equilibrium compositions on the three-solid tangent
+plane at the eutectic composition, and the liquid near the eutectic
+composition. Using the three-solid plane at every temperature keeps the
+coefficients close to linear in T. Each parameter is then a least-squares line
+through the isothermal fits. The script then checks the fitted system's own
+three-solid equilibrium against the TDB at the fit temperatures and between
+them, and writes `quadratic_fit_tdep_n<n>_r<xdist>_T<min>-<max>.json` and a
+`.png` of the checks.
+
+Results for 761.4, 766.4 and 771.4 K:
+
+| T (K) | liquid driving force, TDB / fit (J/mol) | largest error in solid composition |
+|---|---|---|
+| 756.4 (5 K below the range) | 258.3 / 250.7 | 0.030 |
+| 761.4 | 180.6 / 179.5 | 0.005 |
+| 763.9 | 142.0 / 143.0 | 0.004 |
+| 766.4 | 103.8 / 105.7 | 0.010 |
+| 768.9 | 66.2 / 67.5 | 0.002 |
+| 771.4 | 29.2 / 28.4 | 0.006 |
+| 773.42 (T_E) | -0.3 / -4.0 | 0.019 |
+
+- The fitted system's eutectic temperature (zero driving force) is 773.17 K,
+  against 773.42 K for the TDB.
+- At 771.4 K it matches the isothermal `fit_grid.py` fit closely: G at that
+  fit's c_ref is within 1.7 J/mol for every phase.
+- The composition error comes from FCC_A1's Ag content, which rises steeply
+  towards the eutectic (x_Ag = 0.100, 0.1225, 0.170 at the three fit
+  temperatures, 0.1825 at T_E). FCC_A1 is also soft along Ag (smallest
+  eigenvalue of A about 2-8 x 10^3 J/mol), so a straight line in c_ref is off
+  by up to 0.01 inside the range and more outside it. Fit over the
+  temperatures the simulation actually spans.
+- `combine_system.py` merges isothermal fits only. The temperature-dependent
+  C++ class also reads `Q` (per phase) and `mu_int_Q`, which
+  `phase-field/system_parameters.json` does not have yet.
+
 ## Outputs
 
 - `quadratic_fit_T<T>.json`: PRISMS-PF phase JSON in the same format as the
@@ -137,6 +186,7 @@ from c_ref for a less stiff phase-field problem.
 - `fit_simple.py`, `fit_sample.py`, `fit_grid.py`: minimal ammber-only fits
   (pycalphad sampling, `sample_phase` grid, ammber grid with
   `resample_near_*`/`mask_near_*`)
+- `fit_temperature_dependent.py`: fit with parameters linear in T, and its checks
 - `compare_fits.py`: comparison figure of fits against the full pipeline
 - `combine_system.py`: merges a fit with `phase-field/system_parameters.json`
   into `phase-field/system.json`
@@ -155,7 +205,8 @@ redistributing the TDB, and cite the paper when using results from it.
 
 ## Limits
 
-- Isothermal fit at one temperature. Directional solidification with
-  temperature-dependent coefficients would need fits at several temperatures.
+- `fit_quadratic.py` and the minimal fits are isothermal. For
+  temperature-dependent coefficients see `fit_temperature_dependent.py`, whose
+  parameters are linear in T and so are accurate only over a modest range.
 - The quadratic of each phase is accurate only near its c_ref (see the fit radii);
   far from it, especially for the capped phases, it is not the TDB energy.
