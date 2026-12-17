@@ -5,6 +5,8 @@
 
 #include "custom_pde.h"
 
+#include <ammber/core/temp_dependent_quadratic_system.h>
+
 #include <limits>
 #include <prismspf/core/parse_cmd_options.h>
 #include <prismspf/core/problem.h>
@@ -44,7 +46,9 @@ main(int argc, char *argv[])
   constexpr unsigned int num_comps = 2;
   using number                     = float;
 
-  QuadraticSystem<num_comps> sys;
+  // Parameters linear in temperature; an isothermal fit is the case with zero slopes
+  using system_type = TemperatureDependentQuadraticSystem<num_comps>;
+  system_type sys;
   // Fit + phase-field parameters, made by ../combine_system.py
   std::ifstream file("system.json");
   if (!file.is_open())
@@ -70,6 +74,9 @@ main(int argc, char *argv[])
   space.rectangular_mesh.lower_bound /= scales.length_scale;
   user_constants.get_double("seed_height") /= scales.length_scale;
   user_constants.get_double("period") /= scales.length_scale;
+  // Temperature field: K/m -> K per length unit, m/s -> length units per time unit
+  user_constants.get_double("temperature_gradient") *= scales.length_scale;
+  user_constants.get_double("pulling_velocity") *= scales.time_scale / scales.length_scale;
   // Choose the timestep automatically based on the CFL condition
   const double dx = get_min_dx(space);
   const double stability_factor =
@@ -88,7 +95,7 @@ main(int argc, char *argv[])
 
   // Set up the PDE operator and run the problem
   PhaseFieldTools<dim>                      pf_tools;
-  CustomPDE<dim, degree, number, num_comps> pde_operator(user_inputs, pf_tools, sys);
+  CustomPDE<dim, degree, number, system_type> pde_operator(user_inputs, pf_tools, sys);
   Problem<dim, degree, number>              problem(field_attributes,
                                        solve_blocks,
                                        user_inputs,

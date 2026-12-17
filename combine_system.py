@@ -1,13 +1,17 @@
 """
 Combine a quadratic fit with the phase-field parameters into the system JSON
-read by AMMBER-PRISMS-PF's QuadraticSystem.
+read by AMMBER-PRISMS-PF's TemperatureDependentQuadraticSystem (every
+parameter linear in T: A + A1 T, B + B1 T, C + C1 T, c_ref + c_ref_1 T).
 
-From the fit (e.g. quadratic_fit_grid_mask_n400_r0.005_T771.4.json) only the
-fitted quantities are taken: solution_component, components,
-convert_fractional_to_volumetric_energy, and each phase's c_ref, A, B, C.
+From the fit only the fitted quantities are taken: solution_component,
+components, convert_fractional_to_volumetric_energy, and each phase's c_ref,
+A, B, C and their temperature slopes c_ref_1, A1, B1, C1. A temperature-
+dependent fit (fit_temperature_dependent.py) provides the slopes; for an
+isothermal fit (e.g. quadratic_fit_grid_mask_n400_r0.005_T771.4.json) they are
+set to zero, so the parameters are the same at every temperature.
 Everything else comes from the parameter file (phase-field/system_parameters.json):
-dimensions, Vm, l_int, sigma, mu_int, order_parameters, phase_order, and each
-phase's c0 and D.
+dimensions, Vm, l_int, sigma, mu_int, mu_int_Q, order_parameters, phase_order,
+and each phase's c0, D and Q (D exp(-Q/RT), mu_int exp(-mu_int_Q/RT)).
 
 In both files and in the output, "phases" maps phase names to their parameters.
 The output's "phase_order" is the parameter file's, which is the row/column
@@ -21,8 +25,9 @@ import json
 
 FIT_SYSTEM_KEYS = ["solution_component", "components", "convert_fractional_to_volumetric_energy"]
 FIT_PHASE_KEYS = ["c_ref", "A", "B", "C"]
-PARAM_SYSTEM_KEYS = ["dimensions", "Vm", "l_int", "sigma", "mu_int", "order_parameters"]
-PARAM_PHASE_KEYS = ["c0", "D"]
+SLOPE_KEYS = {"c_ref": "c_ref_1", "A": "A1", "B": "B1", "C": "C1"}  # temperature slopes
+PARAM_SYSTEM_KEYS = ["dimensions", "Vm", "l_int", "sigma", "mu_int", "mu_int_Q", "order_parameters"]
+PARAM_PHASE_KEYS = ["c0", "D", "Q"]
 
 
 def fmt(obj, indent=0):
@@ -45,6 +50,21 @@ def phases_of(source, name):
     return phases
 
 
+def _zeros_like(value):
+    if isinstance(value, list):
+        return [_zeros_like(v) for v in value]
+    return 0.0
+
+
+def fitted_values(phase):
+    """A phase's fitted values with temperature slopes (zero for an isothermal fit)."""
+    values = {}
+    for key in FIT_PHASE_KEYS:
+        values[key] = phase[key]
+        values[SLOPE_KEYS[key]] = phase.get(SLOPE_KEYS[key], _zeros_like(phase[key]))
+    return values
+
+
 def combine(fit, params):
     order = params["phase_order"]
     fit_phases = phases_of(fit, "fit")
@@ -56,7 +76,15 @@ def combine(fit, params):
         if sorted(names) != sorted(order):
             raise ValueError(f"{source} phases {sorted(names)} do not match "
                              f"phase_order {sorted(order)}")
-    for key in ("sigma", "mu_int"):
+    missing = [key for key in PARAM_SYSTEM_KEYS if key not in params]
+    missing += [f"phases.{name}.{key}" for name, phase in param_phases.items()
+                for key in PARAM_PHASE_KEYS if key not in phase]
+    if missing:
+        raise ValueError(f"parameter file is missing {missing}")
+    slopes = {any(SLOPE_KEYS[k] in phase for k in FIT_PHASE_KEYS) for phase in fit_phases.values()}
+    if len(slopes) > 1:
+        raise ValueError("the fit gives temperature slopes for some phases but not others")
+    for key in ("sigma", "mu_int", "mu_int_Q"):
         matrix = params[key]
         if len(matrix) != len(order) or any(len(row) != len(order) for row in matrix):
             raise ValueError(f"{key} must be {len(order)}x{len(order)} (phase_order)")
@@ -73,11 +101,11 @@ def combine(fit, params):
     system.update({key: params[key] for key in ("Vm", "l_int")})
     system["phase_order"] = list(order)
     system["phases"] = {
-        name: {**{key: fit_phases[name][key] for key in FIT_PHASE_KEYS},
+        name: {**fitted_values(fit_phases[name]),
                **{key: param_phases[name][key] for key in PARAM_PHASE_KEYS}}
         for name in order
     }
-    system.update({key: params[key] for key in ("sigma", "mu_int", "order_parameters")})
+    system.update({key: params[key] for key in ("sigma", "mu_int", "mu_int_Q", "order_parameters")})
     if "notes" in params:
         system["notes"] = params["notes"]
     return system
@@ -86,7 +114,7 @@ def combine(fit, params):
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--fit", default="quadratic_fit_grid_mask_n400_r0.005_T771.4.json")
+    parser.add_argument("--fit", default="quadratic_fit_tdep_n400_r0.005_T761.4-771.4.json")
     parser.add_argument("--params", default="phase-field/system_parameters.json")
     parser.add_argument("--out", default="phase-field/system.json")
     args = parser.parse_args()
@@ -98,7 +126,8 @@ def main():
     system = combine(fit, params)
     with open(args.out, "w") as f:
         f.write(fmt(system) + "\n")
-    print(f"Saved {args.out}: phases {system['phase_order']} from {args.fit} + {args.params}")
+    kind = "temperature-dependent" if any("A1" in p for p in fit["phases"].values()) else "isothermal (zero slopes)"
+    print(f"Saved {args.out}: phases {system['phase_order']} from {args.fit} ({kind}) + {args.params}")
 
 
 if __name__ == "__main__":

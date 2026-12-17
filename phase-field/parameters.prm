@@ -3,14 +3,14 @@ subsection Rectangular mesh
   set x lower bound = 0
   set y lower bound = 0
   set z lower bound = 0
-  set x size = 2e-6
-  set y size = 2e-6
-  set z size = 2e-6
+  set x size = 150e-6
+  set y size = 150e-6
+  set z size = 150e-6
 end
 
-set global refinement = 8
-set max refinement    = 8
-set min refinement    = 4
+set global refinement = 9
+set max refinement    = 9
+set min refinement    = 2
 set mesh adaptivity   = true
 set remeshing period  = 5000
 
@@ -35,6 +35,16 @@ set Model constant seed_height = 0.2e-6, DOUBLE
 set Model constant scale_with_domain = false, BOOL
 set Model constant num_periods = 2, INT
 set Model constant period = 1e-6, DOUBLE
+
+# Temperature along the growth axis (see custom_pde.h):
+# T = interface_temperature + temperature_gradient * (g - g_front - pulling_velocity * t)
+# with g_front the initial top of the seed. temperature_gradient = 0: isothermal.
+# Temperature at the initial seed front (K); T_E = 773.42 K in the TDB
+set Model constant interface_temperature = 771.4, DOUBLE
+# Temperature gradient along the growth axis (K/m)
+set Model constant temperature_gradient = 2.2e3, DOUBLE
+# Velocity of the temperature field along the growth axis (m/s)
+set Model constant pulling_velocity = 0.08e-6, DOUBLE
 
 # =================================================================================
 # Set the automatic parameter selection constants

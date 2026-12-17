@@ -33,19 +33,33 @@ PRISMS_PF_BEGIN_NAMESPACE
  *   hexagonal pattern in the x-y plane (see hexagons), `num_periods` pattern
  *   periods across x. Each solid takes a third of the area, not its lever-rule
  *   fraction.
+ *
+ * Temperature: the frozen-temperature approximation along the growth axis,
+ *
+ *     T(g, t) = interface_temperature + temperature_gradient * (g - g_front -
+ * pulling_velocity * t)
+ *
+ * with g the growth coordinate and g_front the initial top of the seed, so the
+ * seed front starts at interface_temperature. temperature_gradient = 0 gives an
+ * isothermal run. The system's parameters (A, B, C, c_ref, and D, mu_int through
+ * their activation energies) are evaluated at the local temperature
+ * (TemperatureDependentQuadraticSystem); an isothermal fit is the special case
+ * with zero temperature slopes.
  */
-template <unsigned int dim, unsigned int degree, typename number, unsigned int num_comps>
-class CustomPDE : public QuadraticGrandPotentialPDE<dim, degree, number, num_comps>
+template <unsigned int dim, unsigned int degree, typename number, typename system_type>
+class CustomPDE : public QuadraticGrandPotentialPDE<dim, degree, number, system_type>
 {
 public:
-  using ScalarValue = dealii::VectorizedArray<number>;
-  using ScalarGrad  = dealii::Tensor<1, dim, ScalarValue>;
-  using ScalarHess  = dealii::Tensor<2, dim, ScalarValue>;
-  using VectorValue = dealii::Tensor<1, dim, ScalarValue>;
-  using VectorGrad  = dealii::Tensor<2, dim, ScalarValue>;
-  using VectorHess  = dealii::Tensor<3, dim, ScalarValue>;
-  using QuadraticGrandPotentialPDE<dim, degree, number, num_comps>::sys;
-  using QuadraticGrandPotentialPDE<dim, degree, number, num_comps>::submit_ic_from_fields;
+  static constexpr unsigned int num_comps = system_type::num_comps;
+  using ScalarValue                       = dealii::VectorizedArray<number>;
+  using ScalarGrad                        = dealii::Tensor<1, dim, ScalarValue>;
+  using ScalarHess                        = dealii::Tensor<2, dim, ScalarValue>;
+  using VectorValue                       = dealii::Tensor<1, dim, ScalarValue>;
+  using VectorGrad                        = dealii::Tensor<2, dim, ScalarValue>;
+  using VectorHess                        = dealii::Tensor<3, dim, ScalarValue>;
+  using QuadraticGrandPotentialPDE<dim, degree, number, system_type>::sys;
+  using QuadraticGrandPotentialPDE<dim, degree, number, system_type>::
+    submit_ic_from_fields;
   using PDEOperatorBase<dim, degree, number>::get_user_inputs;
   using PDEOperatorBase<dim, degree, number>::get_pf_tools;
 
@@ -77,19 +91,29 @@ public:
   std::array<double, 3> solid_fraction {}; // alpha, Ag2Al, Al2Cu
   std::vector<Lamella>  lamellae;
 
+  // Temperature field (see the class comment); lengths and times nondimensional
+  double interface_temperature; // K
+  double temperature_gradient;  // K per length unit
+  double pulling_velocity;      // length units per time unit
+
   /**
    * @brief Constructor.
    */
-  CustomPDE(const UserInputParameters<dim>   &_user_inputs,
-            PhaseFieldTools<dim>             &_pf_tools,
-            const QuadraticSystem<num_comps> &_sys)
-    : QuadraticGrandPotentialPDE<dim, degree, number, num_comps>(_user_inputs,
-                                                                 _pf_tools,
-                                                                 _sys)
+  CustomPDE(const UserInputParameters<dim> &_user_inputs,
+            PhaseFieldTools<dim>           &_pf_tools,
+            const system_type              &_sys)
+    : QuadraticGrandPotentialPDE<dim, degree, number, system_type>(_user_inputs,
+                                                                   _pf_tools,
+                                                                   _sys)
     , seed_height(get_user_inputs().user_constants.get_double("seed_height"))
     , scale_with_domain(get_user_inputs().user_constants.get_bool("scale_with_domain"))
     , num_periods(get_user_inputs().user_constants.get_int("num_periods"))
     , period(get_user_inputs().user_constants.get_double("period"))
+    , interface_temperature(
+        get_user_inputs().user_constants.get_double("interface_temperature"))
+    , temperature_gradient(
+        get_user_inputs().user_constants.get_double("temperature_gradient"))
+    , pulling_velocity(get_user_inputs().user_constants.get_double("pulling_velocity"))
   {
     AssertThrow(sys.num_ops() == 4,
                 dealii::ExcMessage("Expected 4 order parameters: LIQUID, FCC_A1_0, "
@@ -102,7 +126,7 @@ public:
     // joins its halves), alpha is split into two lamellae
     const double f_a = solid_fraction[0], f_z = solid_fraction[1],
                  f_t = solid_fraction[2];
-    double pos       = -0.5 * f_t;
+    double       pos = -0.5 * f_t;
     for (const auto &[op, width] : std::vector<std::pair<unsigned int, double>> {
            {al2cu, f_t      },
            {alpha, 0.5 * f_a},
@@ -118,6 +142,19 @@ public:
                        << f_z << ", Al2Cu " << f_t << "; " << num_periods
                        << " ABAC period(s)\n";
 
+    AssertThrow(interface_temperature > 0.0,
+                dealii::ExcMessage("interface_temperature must be positive (K)"));
+    Logger::instance() << "Temperature: " << interface_temperature
+                       << " K at the initial seed front, gradient "
+                       << temperature_gradient << " K and pulling velocity "
+                       << pulling_velocity << " (nondimensional length and time units)\n";
+    if (temperature_gradient != 0.0 && pulling_velocity != 0.0)
+      Logger::instance()
+        << "Warning: the temperature changes in time (gradient and pulling velocity are "
+           "both nonzero), but the chemical potential equation has no dc/dT * dT/dt "
+           "term, "
+           "so composition is not exactly conserved\n";
+
     if constexpr (dim == 3)
       {
         // hexagonal_seed repeats every 2 scale / sqrt(3) in y
@@ -129,6 +166,30 @@ public:
                              << " hexagonal_seed periods; use a whole number for "
                                 "periodic boundaries in y\n";
       }
+  }
+
+  /**
+   * @brief Temperature (K) at growth coordinate g and time t (see the class comment).
+   */
+  template <typename T>
+  T
+  temperature(const T &g, double t) const
+  {
+    const auto  &mesh    = get_user_inputs().spatial_discretization.rectangular_mesh;
+    const double g_front = mesh.lower_bound[growth] + seed_height;
+    return interface_temperature +
+           temperature_gradient * (g - g_front - pulling_velocity * t);
+  }
+
+  /**
+   * @brief Local temperature for the system parameters, at each quadrature point.
+   */
+  ScalarValue
+  get_local_temperature(const FieldContainer<dim, degree, number> &variable_list,
+                        const SimulationTimer &sim_timer) const override
+  {
+    const dealii::Point<dim, ScalarValue> q_point = variable_list.get_q_point_location();
+    return temperature(q_point[growth], sim_timer.get_time());
   }
 
   /**
@@ -147,8 +208,11 @@ public:
     // const std::vector<number> eta0 = lamellar_seed(point, period_);
     const std::vector<number> eta0 = hexagonal_seed(point, period_);
 
-    // Submit eta0 to utility that sets ICs
-    submit_ic_from_fields(eta0, index, scalar_value);
+    // Submit eta0 to utility that sets ICs, at the initial local temperature
+    submit_ic_from_fields(eta0,
+                          index,
+                          scalar_value,
+                          number(temperature(point[growth], 0.0)));
   }
 
   /**

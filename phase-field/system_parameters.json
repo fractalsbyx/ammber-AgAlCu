@@ -5,14 +5,14 @@
     "energy_density_scale": 1000000000.0
   },
   "Vm": 9.7e-06,
-  "l_int": 4e-08,
+  "l_int": 1.56e-06,
   "order_parameters": ["LIQUID", "FCC_A1_0", "HCP_A3", "THETA"],
   "phase_order": ["LIQUID", "FCC_A1_0", "HCP_A3", "THETA"],
   "sigma": [
-    [0.0, 0.2, 0.2, 0.2],
-    [0.2, 0.3, 0.3, 0.3],
-    [0.2, 0.3, 0.3, 0.3],
-    [0.2, 0.3, 0.3, 0.3]
+    [0.000, 0.105, 0.070, 0.035],
+    [0.105, 0.000, 0.070, 0.070],
+    [0.070, 0.070, 0.000, 0.070],
+    [0.035, 0.070, 0.070, 0.000]
   ],
   "mu_int": [
     [1e-09, 1e-09, 1e-09, 1e-09],
@@ -20,12 +20,22 @@
     [1e-09, 1e-09, 1e-09, 1e-09],
     [1e-09, 1e-09, 1e-09, 1e-09]
   ],
+  "mu_int_Q": [
+    [0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0],
+    [0.0, 0.0, 0.0, 0.0]
+  ],
   "phases": {
     "LIQUID": {
-      "c0": [0.1825, 0.1275],
+      "c0": [0.18, 0.13],
       "D": [
         [2e-09, 0.0],
         [0.0, 2e-09]
+      ],
+      "Q": [
+        [0.0, 0.0],
+        [0.0, 0.0]
       ]
     },
     "FCC_A1_0": {
@@ -33,6 +43,10 @@
       "D": [
         [1e-15, 0.0],
         [0.0, 1e-15]
+      ],
+      "Q": [
+        [0.0, 0.0],
+        [0.0, 0.0]
       ]
     },
     "HCP_A3": {
@@ -40,6 +54,10 @@
       "D": [
         [1e-15, 0.0],
         [0.0, 1e-15]
+      ],
+      "Q": [
+        [0.0, 0.0],
+        [0.0, 0.0]
       ]
     },
     "THETA": {
@@ -47,6 +65,10 @@
       "D": [
         [1e-15, 0.0],
         [0.0, 1e-15]
+      ],
+      "Q": [
+        [0.0, 0.0],
+        [0.0, 0.0]
       ]
     }
   },
@@ -57,6 +79,8 @@
     "sigma": "J/m^2, placeholder: solid-liquid 0.2, solid-solid 0.3",
     "mu_int": "m^4/(J s), placeholder interface mobility 1e-09",
     "c0": "initial compositions (x_Ag, x_Cu): liquid at the eutectic, solids at equilibrium",
-    "D": "m^2/s, placeholder: liquid 2e-9, solids 1e-15"
+    "D": "m^2/s, placeholder: liquid 2e-9, solids 1e-15",
+    "Q": "J/mol, activation energy of D (D exp(-Q/RT)); 0: D independent of T",
+    "mu_int_Q": "J/mol, activation energy of mu_int (mu_int exp(-mu_int_Q/RT)), indexed by phase_order; 0: independent of T"
   }
 }

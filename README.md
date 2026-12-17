@@ -5,8 +5,9 @@ Al-Ag-Cu ternary eutectic
 
     LIQUID -> alpha-Al (FCC_A1) + Ag2Al (HCP_A3) + Al2Cu (THETA)
 
-with ammber and writes them as PRISMS-PF phase JSON for an
-isothermal, isotropic phase-field run from an undercooled melt.
+with ammber and writes them as PRISMS-PF phase JSON for an isotropic
+phase-field run from an undercooled melt, isothermal or in a temperature
+gradient.
 
 ## Getting the thermodynamic database
 
@@ -158,9 +159,51 @@ Results for 761.4, 766.4 and 771.4 K:
   eigenvalue of A about 2-8 x 10^3 J/mol), so a straight line in c_ref is off
   by up to 0.01 inside the range and more outside it. Fit over the
   temperatures the simulation actually spans.
-- `combine_system.py` merges isothermal fits only. The temperature-dependent
-  C++ class also reads `Q` (per phase) and `mu_int_Q`, which
-  `phase-field/system_parameters.json` does not have yet.
+- `combine_system.py` merges this fit with `phase-field/system_parameters.json`
+  for the phase-field app (see [Phase-field app](#phase-field-app)).
+
+## Phase-field app
+
+`phase-field/` is a PRISMS-PF application using AMMBER-PRISMS-PF's
+`TemperatureDependentQuadraticSystem` (the templated API of AMMBER-PRISMS-PF
+branch `pr/27`). Every phase parameter is evaluated at the local temperature,
+which follows the frozen-temperature approximation along the growth axis
+(z in 3D, y in 2D):
+
+    T = interface_temperature + temperature_gradient * (g - g_front - pulling_velocity * t)
+
+with g the growth coordinate and g_front the initial top of the seed, all set
+in `phase-field/parameters.prm` (K, K/m, m/s). The default is an isothermal run
+at 771.4 K (`temperature_gradient = 0`).
+
+Make `phase-field/system.json` with
+
+```bash
+python combine_system.py
+```
+
+which takes the temperature-dependent fit by default. An isothermal fit also
+works (`--fit quadratic_fit_grid_mask_n400_r0.005_T771.4.json`): its
+temperature slopes are written as zero, so its parameters are the same at
+every temperature. `phase-field/system_parameters.json` holds the kinetic
+parameters, including the activation energies `Q` (per phase, for
+`D exp(-Q/RT)`) and `mu_int_Q` (for `mu_int exp(-mu_int_Q/RT)`), both 0 for now
+(no temperature dependence).
+
+Checks on a 0.2 um cube (200 steps):
+
+- Isothermal, gradient (2e7 K/m, 3 K over the domain) and isothermal-fit
+  runs are all stable.
+- With the gradient, the initial liquid chemical potential matches the fit
+  evaluated at the local temperature (772.5 K near the front, 774.4 K at the
+  top) to five digits.
+- The isothermal fit and the temperature-dependent fit at 771.4 K give
+  order parameters within 0.01 of each other after 200 steps.
+
+With a nonzero gradient and pulling velocity the temperature changes in time,
+but AMMBER-PRISMS-PF's chemical potential equation has no
+`dc/dT * dT/dt` term, so composition is not exactly conserved; the app logs a
+warning. A static gradient (`pulling_velocity = 0`) is unaffected.
 
 ## Outputs
 
@@ -188,9 +231,10 @@ Results for 761.4, 766.4 and 771.4 K:
   `resample_near_*`/`mask_near_*`)
 - `fit_temperature_dependent.py`: fit with parameters linear in T, and its checks
 - `compare_fits.py`: comparison figure of fits against the full pipeline
-- `combine_system.py`: merges a fit with `phase-field/system_parameters.json`
-  into `phase-field/system.json`
-- `phase-field/`: PRISMS-PF application (lamellar eutectic seed)
+- `combine_system.py`: merges a fit (temperature-dependent or isothermal) with
+  `phase-field/system_parameters.json` into `phase-field/system.json`
+- `phase-field/`: PRISMS-PF application (lamellar or hexagonal eutectic seed,
+  temperature-dependent parameters, frozen temperature field)
 - `get_tdb.sh`: downloads `Ag-Al-Cu.TDB` (not included, see above)
 
 ## Database source and license
