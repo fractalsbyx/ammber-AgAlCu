@@ -3,13 +3,13 @@ subsection Rectangular mesh
   set x lower bound = 0
   set y lower bound = 0
   set z lower bound = 0
-  set x size = 150e-6
-  set y size = 150e-6
-  set z size = 150e-6
+  set x size = 75e-6
+  set y size = 75e-6
+  set z size = 75e-6
 end
 
-set global refinement = 9
-set max refinement    = 9
+set global refinement = 8
+set max refinement    = 8
 set min refinement    = 2
 set mesh adaptivity   = true
 set remeshing period  = 5000
@@ -54,7 +54,3 @@ set Model constant pulling_velocity = 0.08e-6, DOUBLE
 # A value in (0, 1), practically in [0.1, 0.5]
 # lower value -> more stable
 set Model constant stability_factor = 0.2, DOUBLE
-
-# Number of points in interface when automatically selecting length scale
-# n > 4 reccommended
-set Model constant num_points_in_interface = 6.0, DOUBLE
