@@ -1,0 +1,76 @@
+# Directional solidification with the parameters of nestler.json (copy it to
+# system.json first: main.cc reads system.json). Everything here is in the paper's
+# simulation units, which nestler.json sets as the dimensions (all 1): length in
+# cells dx, time in its time unit, temperature in units of the eutectic temperature
+# 773.6 K (T_E = 0.99998 with the paper's rounding).
+#
+# Hotzer, Jainta, Steinmetz, Nestler et al., Acta Mater. 93 (2015) 194-204, run
+# 800 x 800 x 3930 cells (CAL) with a moving window. Here the cross section is
+# smaller (256 x 259 cells, 4 x 7 hexagonal periods) and there is no moving window,
+# so the front can grow about 450 cells.
+
+subsection Rectangular mesh
+  set x lower bound = 0
+  set y lower bound = 0
+  set z lower bound = 0
+  set x size = 256
+  set y size = 256
+  set z size = 512
+  set x subdivisions = 1
+  set y subdivisions = 1
+  set z subdivisions = 2
+end
+
+# 2^8 = 256 elements per subdivision: dx = 1, the paper's resolution
+# (l_int = 2 pi, so about 6 elements across the interface)
+set global refinement = 8
+set max refinement    = 8
+set min refinement    = 2
+set mesh adaptivity   = true
+set remeshing period  = 5000
+
+# Overwritten by main.cc from stability_factor
+set time step = 0.01
+# 7e4 time units at dt = 0.0167: about 450 cells of growth at the pulling
+# velocity below, to near the top of the domain
+set num_steps = 4200000
+
+subsection output
+  set condition = EQUAL_SPACING
+  set number    = 100
+  set list = 1
+end
+
+# =================================================================================
+# Set the model constants
+# =================================================================================
+
+# Eutectic seed along the bottom of the domain (see custom_pde.h)
+# Height of the seed (cells)
+set Model constant seed_height = 32, DOUBLE
+# Seed pattern period (cells). The paper's simulation Peclet number 8.2e-2 with
+# D = 5 and the velocity below gives a spacing of about 64 cells.
+set Model constant scale_with_domain = false, BOOL
+set Model constant num_periods = 4, INT
+set Model constant period = 64, DOUBLE
+
+# Temperature along the growth axis (see custom_pde.h):
+# T = interface_temperature + temperature_gradient * (g - g_front - pulling_velocity * t)
+# with g_front the initial top of the seed, in units of T_E = 773.6 K.
+# Temperature at the initial seed front: 0.995 T_E, about 4 K of undercooling
+set Model constant interface_temperature = 0.995, DOUBLE
+# Gradient (T_E per cell). The paper does not list its value in the text; 2e-5
+# is 0.0155 K per cell (40 K/mm), 8 K over the domain height.
+set Model constant temperature_gradient = 2e-5, DOUBLE
+# Pulling velocity (cells per time unit): the paper's 79.35 um/s with dx = 3.89e-7 m
+# and the time unit 3.15e-5 s for which D = 5 is 2.4e-8 m^2/s
+set Model constant pulling_velocity = 6.4e-3, DOUBLE
+
+# =================================================================================
+# Set the automatic parameter selection constants
+# =================================================================================
+
+# Design factor for timestep: dt = stability_factor * dx^2 / (6 D) with D = 5, the
+# largest gradient coefficient. The paper's dt = 0.032 is a factor of 0.96; 0.5
+# (dt = 0.0167) leaves a margin for the explicit finite elements.
+set Model constant stability_factor = 0.5, DOUBLE

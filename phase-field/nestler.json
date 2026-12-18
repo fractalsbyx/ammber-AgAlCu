@@ -1,0 +1,150 @@
+{
+    "dimensions": {
+        "length_scale": 1.0,
+        "time_scale": 1.0,
+        "energy_density_scale": 1.0
+    },
+    "solution_component": "Cu",
+    "components": ["Ag", "Al"],
+    "convert_fractional_to_volumetric_energy": false,
+    "Vm": 1.0,
+    "l_int": 6.283185307,
+    "phase_order": ["LIQUID", "FCC_A1_0", "HCP_A3", "THETA"],
+    "phases": {
+        "LIQUID": {
+            "c0": [0.18, 0.69],
+            "c_ref": [0.0, 0.0],
+            "c_ref_1": [0.0, 0.0],
+            "A": [
+                [4.0, 2.0],
+                [2.0, 4.0]
+            ],
+            "A1": [
+                [0.0, 0.0],
+                [0.0, 0.0]
+            ],
+            "B": [-2.14, -3.14],
+            "B1": [0.0, 0.0],
+            "C": 3.9532,
+            "C1": -2.6666666666666665,
+            "D": [
+                [5.0, 0.0],
+                [0.0, 5.0]
+            ],
+            "Q": [
+                [0.0, 0.0],
+                [0.0, 0.0]
+            ]
+        },
+        "FCC_A1_0": {
+            "c0": [0.169, 0.787],
+            "c_ref": [0.0, 0.0],
+            "c_ref_1": [0.0, 0.0],
+            "A": [
+                [4.0, 2.0],
+                [2.0, 4.0]
+            ],
+            "A1": [
+                [0.0, 0.0],
+                [0.0, 0.0]
+            ],
+            "B": [-2.25, -3.486],
+            "B1": [0.0, 0.0],
+            "C": 1.561866,
+            "C1": 0.0,
+            "D": [
+                [0.0, 0.0],
+                [0.0, 0.0]
+            ],
+            "Q": [
+                [0.0, 0.0],
+                [0.0, 0.0]
+            ]
+        },
+        "HCP_A3": {
+            "c0": [0.583, 0.386],
+            "c_ref": [0.0, 0.0],
+            "c_ref_1": [0.0, 0.0],
+            "A": [
+                [4.0, 2.0],
+                [2.0, 4.0]
+            ],
+            "A1": [
+                [0.0, 0.0],
+                [0.0, 0.0]
+            ],
+            "B": [-3.104, -2.71],
+            "B1": [0.0, 0.0],
+            "C": 1.427846,
+            "C1": 0.0,
+            "D": [
+                [0.0, 0.0],
+                [0.0, 0.0]
+            ],
+            "Q": [
+                [0.0, 0.0],
+                [0.0, 0.0]
+            ]
+        },
+        "THETA": {
+            "c0": [0.0135, 0.6705],
+            "c_ref": [0.0, 0.0],
+            "c_ref_1": [0.0, 0.0],
+            "A": [
+                [4.0, 2.0],
+                [2.0, 4.0]
+            ],
+            "A1": [
+                [0.0, 0.0],
+                [0.0, 0.0]
+            ],
+            "B": [-1.395, -2.709],
+            "B1": [0.0, 0.0],
+            "C": 0.9176,
+            "C1": 0.0,
+            "D": [
+                [0.0, 0.0],
+                [0.0, 0.0]
+            ],
+            "Q": [
+                [0.0, 0.0],
+                [0.0, 0.0]
+            ]
+        }
+    },
+    "sigma": [
+        [0.0, 0.2, 0.4, 0.4],
+        [0.2, 0.0, 0.6, 0.4],
+        [0.4, 0.6, 0.0, 0.4],
+        [0.4, 0.4, 0.4, 0.0]
+    ],
+    "mu_int": [
+        [0.0, 0.7936507937, 1.724137931, 0.9433962264],
+        [0.7936507937, 0.0, 0.5952380952, 0.8474576271],
+        [1.724137931, 0.5952380952, 0.0, 3.448275862],
+        [0.9433962264, 0.8474576271, 3.448275862, 0.0]
+    ],
+    "mu_int_Q": [
+        [0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0]
+    ],
+    "order_parameters": ["LIQUID", "FCC_A1_0", "HCP_A3", "THETA"],
+    "antitrapping": {
+        "liquid_phase": "LIQUID"
+    },
+    "notes": {
+        "source": "CAL setting of Hotzer, Jainta, Steinmetz, Nestler et al., Large scale phase-field simulations of directional ternary eutectic solidification, Acta Mater. 93 (2015) 194-204, Tables 1 and 2, in its simulation units (dimensions all 1). Paper phases a, b, c are FCC_A1_0 (Al), HCP_A3 (Ag2Al) and THETA (Al2Cu); components are x_Ag and x_Al, Cu is the solution component.",
+        "units": "the paper's units are dx = 3.89e-7 m, energy density 0.175 J/m^2 per dx, and D = 5 for 2.4e-8 m^2/s; temperature is in units of the eutectic temperature 773.6 K, so run near T = 1, not in kelvin",
+        "phases": "the paper's f = c.N c + n.c + X is AMMBER's 1/2 (c - c_ref).A (c - c_ref) + B.(c - c_ref) + C with c_ref = 0, so A = 2N, B = n, C = X",
+        "C1": "the liquid's X is 3.9532 - (8/3) T; all four phases coexist at T = 1 (0.99998 with the table's rounding)",
+        "c0": "solids at their eutectic compositions, liquid at the eutectic composition 0.18 Ag, 0.69 Al",
+        "D": "only the liquid diffuses (D = 5), as in the paper",
+        "sigma": "the paper's surface-energy matrix gamma",
+        "mu_int": "1 / tau_ab: for the paper's obstacle model a planar interface moves at v = (grand-potential difference) / tau_ab. Assumes the paper's tau_a is normalized by sum(phi_a phi_b).",
+        "l_int": "pi * epsilon / 2 with the paper's epsilon = 4, which matches the slope of its sin profile at the interface center to AMMBER's tanh profile. The paper's obstacle potential and its T factor on the interface energy (T ~ 1 here) are not reproduced.",
+        "antitrapping": "the paper uses an anti-trapping current; this needs an AMMBER-PRISMS-PF with the antitrapping key (older versions ignore it)",
+        "EXP": "for the paper's EXP setting, change only LIQUID: B = [-2.220, -2.980], C = 3.8655, c0 = [0.237, 0.622]"
+    }
+}
